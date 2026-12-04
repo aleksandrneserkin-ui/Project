@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Вход — Хранилище схем</title>
+<style>
+  body    { font-family: Arial, sans-serif; background: #f4f6f8; margin: 0;
+            display: flex; justify-content: center; align-items: flex-start;
+            padding-top: 6vh; min-height: 94vh; }
+  .card   { background: #fff; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.12);
+            padding: 32px 36px; width: 380px; }
+  h1      { font-size: 22px; margin: 0 0 6px; }
+  p.hint  { color: #667; font-size: 13px; margin: 0 0 18px; }
+  label   { display: block; font-size: 13px; color: #334; margin: 12px 0 4px; }
+  input   { width: 100%; box-sizing: border-box; padding: 9px 10px; font-size: 14px;
+            border: 1px solid #ccd; border-radius: 6px; }
+  button  { width: 100%; margin-top: 20px; padding: 11px; font-size: 15px;
+            background: #1565c0; color: #fff; border: 0; border-radius: 6px;
+            cursor: pointer; }
+  button:hover { background: #1055a5; }
+  #notice { background: #e8f5e9; border: 1px solid #a5d6a7; color: #1b5e20;
+            padding: 10px 12px; border-radius: 6px; font-size: 13px;
+            margin-bottom: 16px; white-space: pre-wrap; }
+  #msg    { margin-top: 14px; font-size: 13px; white-space: pre-wrap; }
+  #msg.err { color: #b02a37; }
+  pre     { background: #f5f7fa; border: 1px solid #dde; border-radius: 6px;
+            padding: 10px; font-size: 12px; overflow-x: auto; }
+  table   { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  th, td  { border: 1px solid #dde; padding: 6px 8px; text-align: left; }
+  th      { background: #eef2f7; }
+  a       { color: #1565c0; font-size: 13px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <!-- ================================================================
+       ШАГ 6.1: страница входа, на которую переводит регистрация;
+                уведомление приходит из тела JSON ответа сервера
+                (передано в параметре ?notice=...)
+       ================================================================ -->
+  <div id="notice" class="hidden"></div>
+
+  <h1>Вход</h1>
+  <p class="hint">Введите email и пароль, указанные при регистрации</p>
+
+  <form id="loginForm">
+    <label for="email">Email</label>
+    <input id="email" type="email" placeholder="ivan@mail.ru" required>
+
+    <label for="password">Пароль</label>
+    <input id="password" type="password" required>
+
+    <button type="submit">Войти</button>
+  </form>
+
+  <div id="msg"></div>
+  <p style="margin-top:16px"><a href="register.html">Нет аккаунта — зарегистрироваться</a></p>
+</div>
+
+<div class="card hidden" id="profile" style="margin-top:24px; width:480px">
+  <h1>Вы вошли</h1>
+  <pre id="userJson"></pre>
+
+  <h1 style="font-size:18px; margin-top:18px">Каталог (GET /api/products?limit=5)</h1>
+  <table id="catalog"></table>
+</div>
+
+<script>
+/* Запросы идут на ТОТ ЖЕ адрес, где открыт сайт (api.py подключен
+   к server.py). Сервер:  python pyscripts/server.py   (порт 3000). */
+const API_BASE = "";
+
+/* ШАГ 6.1 (продолжение): показать уведомление из тела JSON ответа
+   регистрации (register.html передал его через ?notice=...). */
+const notice = new URLSearchParams(location.search).get("notice");
+if (notice) {
+  const box = document.getElementById("notice");
+  box.textContent = "✓ " + decodeURIComponent(notice);
+  box.classList.remove("hidden");
+}
+
+document.getElementById("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById("msg");
+  msg.classList.remove("err");
+
+  const payload = JSON.stringify({
+    email:    document.getElementById("email").value.trim(),
+    password: document.getElementById("password").value,
+  });
+
+  try {
+    const resp = await fetch(API_BASE + "/api/users/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: payload,
+    });
+    const json = await resp.json();
+
+    if (resp.status === 200) {
+      // успешный вход: показываем пользователя и мини-каталог
+      document.getElementById("userJson").textContent =
+          JSON.stringify(json.user, null, 2);
+      document.getElementById("profile").classList.remove("hidden");
+      msg.textContent = "";
+      loadCatalog();
+    } else {
+      msg.classList.add("err");
+      msg.textContent = json.error || ("Ошибка " + resp.status);
+    }
+  } catch (err) {
+    msg.classList.add("err");
+    msg.textContent = "API недоступен.\nЗапустите сервер: python pyscripts/server.py";
+  }
+});
+
+async function loadCatalog() {
+  const resp = await fetch(API_BASE + "/api/products?limit=5");
+  const json = await resp.json();
+  const tbl = document.getElementById("catalog");
+  tbl.innerHTML = "<tr><th>Товар</th><th>Тег</th><th>Автор</th><th>Цена</th></tr>";
+  for (const p of json.items) {
+    tbl.innerHTML += "<tr><td>" + p.title + "</td><td>" + (p.name_tag || "—") +
+        "</td><td>" + (p.author_name || "—") + "</td><td>" +
+        Number(p.price).toFixed(2) + " руб.</td></tr>";
+  }
+}
+</script>
+</body>
+</html>

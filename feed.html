@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Site</title>
+    
+    <!-- Links -->
+    <link rel="stylesheet" href="styles/styles.css">
+    <link rel="stylesheet" href="styles/themes.css">
+    <link rel="stylesheet" href="styles/switch.css">
+    <link rel="stylesheet" href="styles/feed.css">
+
+    <!-- Scripts -->
+    <script src="scripts/theme.js"></script>
+    <script src="scripts/script.js" defer></script>
+    <script src="scripts/feed.js" defer></script>
+
+</head>
+<body>
+
+    <header>
+        <nav>
+            <div class="logo"><img src="imgs/logo.svg" alt="Logo"></div>
+            <ul class="nav-links">
+                <li><a href="index.html">Главная</a></li>
+                <li><a href="feed.html" class="active">Лента</a></li>
+                <li><a href="profile.html">Профиль</a></li>
+            </ul>
+
+            <label class="theme-switch" title="Переключить тему">
+                <input type="checkbox" id="theme-toggle" class="theme-switch-input">
+                <span class="theme-switch-track" aria-hidden="true">
+                    <span class="theme-switch-thumb">
+                        <img src="imgs/sun.svg" alt="" class="theme-switch-icon theme-switch-icon--sun">
+                        <img src="imgs/moon.svg" alt="" class="theme-switch-icon theme-switch-icon--moon" >
+                    </span>
+                </span>
+            </label>
+
+            <button type="button" class="auth-btn" id="openAuth">Войти</button>
+
+            <div class="user-badge" id="userBadge" hidden>
+                <span class="user-name" id="userName"></span>
+                <button type="button" class="logout-btn" id="logoutBtn">Выйти</button>
+            </div>
+        </nav>
+    </header>
+
+    <main class="feed-main">
+        <section class="feed-header">
+            <h1 class="feed-title">Лента</h1>
+            <p class="feed-subtitle">Свежие материалы сообщества</p>
+        </section>
+
+        <section class="feed-grid" id="feedGrid">
+            <!-- Карточки добавляются скриптом -->
+        </section>
+
+        <div class="feed-sentinel" id="feedSentinel" aria-hidden="true"></div>
+
+        <div class="feed-loader" id="feedLoader" hidden>
+            <span class="feed-loader-dot"></span>
+            <span class="feed-loader-dot"></span>
+            <span class="feed-loader-dot"></span>
+        </div>
+    </main>
+
+    <footer>
+        project 2026
+    </footer>
+
+    <!-- Всплывающее окно авторизации -->
+    <div class="modal-overlay" id="authModal" aria-hidden="true">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+            <button type="button" class="modal-close" id="closeAuth" aria-label="Закрыть">&times;</button>
+
+            <h2 class="modal-title" id="authTitle">Добро пожаловать</h2>
+
+            <div class="modal-tabs">
+                <button type="button" class="tab-btn active" data-tab="login">Вход</button>
+                <button type="button" class="tab-btn" data-tab="register">Регистрация</button>
+            </div>
+
+            <!-- Форма входа -->
+            <form class="modal-form active" id="formLogin" novalidate>
+                <label class="field">
+                    <span>Email</span>
+                    <input type="email" name="email" placeholder="you@example.com" required>
+                </label>
+                <label class="field">
+                    <span>Пароль</span>
+                    <input type="password" name="password" placeholder="••••••••" required>
+                </label>
+                <p class="form-error" id="loginError" hidden></p>
+                <button type="submit" class="submit-btn">Войти</button>
+            </form>
+
+            <!-- Форма регистрации -->
+            <form class="modal-form" id="formRegister" novalidate>
+                <label class="field">
+                    <span>Имя</span>
+                    <input type="text" name="name" placeholder="Как вас зовут" required>
+                </label>
+                <label class="field">
+                    <span>Email</span>
+                    <input type="email" name="email" placeholder="you@example.com" required>
+                </label>
+                <label class="field">
+                    <span>Пароль</span>
+                    <input type="password" name="password" placeholder="Минимум 6 символов" minlength="6" required>
+                </label>
+                <p class="form-error" id="registerError" hidden></p>
+                <button type="submit" class="submit-btn">Создать аккаунт</button>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

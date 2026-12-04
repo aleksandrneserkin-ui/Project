@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 32 32" role="img" aria-label="Логотип">
+  <!-- Пиксельная сетка 2x2 — отсылка к схемам проекта -->
+  <rect x="2"  y="2"  width="13" height="13" rx="2.5" fill="#6a8aa8"/>
+  <rect x="17" y="2"  width="13" height="13" rx="2.5" fill="#a9c0d2"/>
+  <rect x="2"  y="17" width="13" height="13" rx="2.5" fill="#a9c0d2"/>
+  <rect x="17" y="17" width="13" height="13" rx="2.5" fill="#c9d8e4"/>
+</svg>

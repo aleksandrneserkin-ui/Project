@@ -1,0 +1,95 @@
+.theme-switch {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    width: 56px;
+    height: 30px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.theme-switch-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+    z-index: 1;
+}
+
+.theme-switch-track {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--switch-track);
+    border: 1px solid var(--border-strong);
+    box-shadow: inset 0 1px 3px var(--shadow-soft);
+    transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.theme-switch:hover .theme-switch-track {
+    background: var(--switch-track-hover);
+    border-color: var(--border-hover);
+}
+
+.theme-switch-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: var(--switch-icon);
+    background: linear-gradient(135deg, var(--switch-thumb-sun-1), var(--switch-thumb-sun-2));
+    box-shadow: 0 2px 6px var(--switch-thumb-sun-shadow);
+    transition:
+        transform 0.32s cubic-bezier(0.34, 1.4, 0.5, 1),
+        background 0.3s ease,
+        box-shadow 0.3s ease;
+}
+
+.theme-switch-icon {
+    grid-area: 1 / 1;
+    width: 14px;
+    height: 14px;
+    transition: opacity 0.25s ease, transform 0.35s ease;
+}
+
+.theme-switch-icon--sun {
+    opacity: 1;
+    transform: rotate(0deg);
+}
+
+.theme-switch-icon--moon {
+    opacity: 0;
+    transform: rotate(-90deg);
+}
+
+/* Состояние "тёмная" — чекбокс отмечен */
+.theme-switch-input:checked + .theme-switch-track .theme-switch-thumb {
+    transform: translateX(26px);
+    background: linear-gradient(135deg, var(--switch-thumb-moon-1), var(--switch-thumb-moon-2));
+    box-shadow: 0 2px 6px var(--switch-thumb-moon-shadow);
+}
+
+.theme-switch-input:checked + .theme-switch-track .theme-switch-icon--sun {
+    opacity: 0;
+    transform: rotate(90deg);
+}
+
+.theme-switch-input:checked + .theme-switch-track .theme-switch-icon--moon {
+    opacity: 1;
+    transform: rotate(0deg);
+}
+
+/* Фокус с клавиатуры */
+.theme-switch-input:focus-visible + .theme-switch-track {
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}

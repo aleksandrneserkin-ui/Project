@@ -1,0 +1,109 @@
+.placeholder-main {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    padding: 60px 48px;
+}
+
+.placeholder {
+    width: 100%;
+    max-width: 560px;
+    text-align: center;
+    padding: 56px 40px;
+    background: var(--surface);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    box-shadow: 0 12px 40px var(--shadow-md);
+    animation: placeholderFade 0.5s ease;
+}
+
+@keyframes placeholderFade {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.placeholder-icon {
+    width: 72px;
+    height: 72px;
+    margin: 0 auto 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    color: var(--accent-1);
+    background: var(--surface-icon);
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px var(--icon-ring);
+    animation: spinSlow 12s linear infinite;
+}
+
+@keyframes spinSlow {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+}
+
+.placeholder-title {
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: var(--text-strong);
+    letter-spacing: 0.3px;
+    margin-bottom: 14px;
+}
+
+.placeholder-text {
+    font-size: 0.98rem;
+    color: var(--text-soft);
+    line-height: 1.7;
+    margin-bottom: 30px;
+}
+
+.placeholder-btn {
+    display: inline-block;
+    padding: 12px 28px;
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: #ffffff;
+    text-decoration: none;
+    background: linear-gradient(135deg, var(--accent-1) 0%, var(--accent-2) 100%);
+    border-radius: 10px;
+    box-shadow: 0 6px 16px var(--shadow-accent);
+    transition: transform 0.2s ease, box-shadow 0.25s ease, filter 0.2s ease;
+}
+
+.placeholder-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px var(--shadow-accent-hover);
+    filter: brightness(1.04);
+}
+
+.placeholder-btn:active {
+    transform: translateY(0);
+}
+
+/* Адаптив заглушки */
+@media (max-width: 640px) {
+    .placeholder-main {
+        padding: 32px 20px;
+    }
+
+    .placeholder {
+        padding: 40px 24px;
+    }
+
+    .placeholder-title {
+        font-size: 1.3rem;
+    }
+
+    .placeholder-text {
+        font-size: 0.92rem;
+    }
+
+    .placeholder-icon {
+        width: 60px;
+        height: 60px;
+        font-size: 1.6rem;
+    }
+}

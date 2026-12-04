@@ -1,0 +1,170 @@
+/* Light Theme */
+:root {
+    color-scheme: light;
+
+    /* Фон страницы */
+    --bg-1: #e8eef3;
+    --bg-2: #dfe7ee;
+    --bg-3: #eef3f7;
+
+    /* Текст */
+    --text: #33404d;
+    --text-strong: #3f5468;
+    --text-heading: #4a6274;
+    --text-muted: #5a7286;
+    --text-soft: #6c8093;
+    --text-faint: #7a8d9e;
+    --text-placeholder: #a9b8c5;
+
+    /* Поверхности */
+    --surface: rgba(255, 255, 255, 0.7);
+    --surface-header: rgba(255, 255, 255, 0.75);
+    --surface-footer: rgba(255, 255, 255, 0.6);
+    --surface-modal: #fbfcfe;
+    --surface-input: rgba(240, 245, 250, 0.8);
+    --surface-input-focus: #ffffff;
+    --surface-tabs: rgba(220, 230, 240, 0.55);
+    --surface-tab-active: #ffffff;
+    --surface-chip: rgba(220, 230, 240, 0.55);
+    --surface-icon: rgba(220, 230, 240, 0.6);
+
+    /* Границы */
+    --border-soft: rgba(180, 195, 210, 0.4);
+    --border: rgba(180, 195, 210, 0.45);
+    --border-strong: rgba(180, 195, 210, 0.55);
+    --border-divider: rgba(180, 195, 210, 0.5);
+    --border-hover: rgba(150, 170, 190, 0.65);
+    --border-focus: #8aa5bd;
+    --focus-ring: rgba(138, 165, 189, 0.18);
+
+    /* Тени */
+    --shadow-soft: rgba(120, 140, 160, 0.08);
+    --shadow: rgba(120, 140, 160, 0.1);
+    --shadow-md: rgba(120, 140, 160, 0.16);
+    --shadow-lg: rgba(120, 140, 160, 0.18);
+    --shadow-modal: rgba(60, 80, 100, 0.28);
+    --shadow-tab: rgba(120, 140, 160, 0.18);
+    --shadow-accent: rgba(106, 138, 168, 0.28);
+    --shadow-accent-hover: rgba(106, 138, 168, 0.4);
+
+    /* Интерактивные подложки */
+    --hover-bg: rgba(160, 185, 205, 0.18);
+    --active-bg: rgba(140, 170, 195, 0.25);
+    --ghost-bg: rgba(220, 230, 240, 0.6);
+    --ghost-bg-hover: rgba(200, 215, 228, 0.75);
+
+    /* Акцент */
+    --accent-1: #7f9bb5;
+    --accent-2: #6a8aa8;
+    --accent-soft: #8aa5bd;
+
+    /* Оверлей */
+    --overlay: rgba(45, 60, 75, 0.45);
+
+    /* Ошибка */
+    --error-text: #c06464;
+    --error-bg: rgba(220, 130, 130, 0.1);
+    --error-border: rgba(220, 130, 130, 0.25);
+
+    /* Скелетон и декор ленты */
+    --skeleton-1: rgba(200, 215, 228, 0.75);
+    --skeleton-2: rgba(220, 230, 240, 0.6);
+    --dot-1: #a8c0d4;
+    --dot-2: #7f9bb5;
+    --dot-ring: rgba(160, 185, 205, 0.18);
+    --icon-ring: rgba(180, 195, 210, 0.5);
+
+    /* Переключатель темы */
+    --switch-track: rgba(220, 230, 240, 0.75);
+    --switch-track-hover: rgba(200, 215, 228, 0.85);
+    --switch-thumb-sun-1: #f6c068;
+    --switch-thumb-sun-2: #e39b3c;
+    --switch-thumb-sun-shadow: rgba(180, 130, 40, 0.4);
+    --switch-thumb-moon-1: #5a7189;
+    --switch-thumb-moon-2: #3e5165;
+    --switch-thumb-moon-shadow: rgba(0, 0, 0, 0.35);
+    --switch-icon: #ffffff;
+}
+
+/* Dark Theme */
+html:has(#theme-toggle:checked),
+html[data-theme="dark"] {
+    color-scheme: dark;
+
+    /* Фон страницы */
+    --bg-1: #1a222c;
+    --bg-2: #151c24;
+    --bg-3: #1d2630;
+
+    /* Текст */
+    --text: #d4dee8;
+    --text-strong: #e0eaf3;
+    --text-heading: #bccfe0;
+    --text-muted: #a6b9ca;
+    --text-soft: #94a9bb;
+    --text-faint: #8499ac;
+    --text-placeholder: #6b8093;
+
+    /* Поверхности */
+    --surface: rgba(33, 42, 52, 0.72);
+    --surface-header: rgba(28, 36, 45, 0.78);
+    --surface-footer: rgba(26, 34, 42, 0.68);
+    --surface-modal: #1e2731;
+    --surface-input: rgba(21, 28, 35, 0.85);
+    --surface-input-focus: #151c24;
+    --surface-tabs: rgba(21, 28, 35, 0.7);
+    --surface-tab-active: #2c3743;
+    --surface-chip: rgba(53, 66, 80, 0.55);
+    --surface-icon: rgba(53, 66, 80, 0.5);
+
+    /* Границы */
+    --border-soft: rgba(90, 112, 134, 0.26);
+    --border: rgba(92, 115, 138, 0.32);
+    --border-strong: rgba(100, 124, 148, 0.4);
+    --border-divider: rgba(92, 115, 138, 0.34);
+    --border-hover: rgba(125, 155, 180, 0.5);
+    --border-focus: #6a8aa8;
+    --focus-ring: rgba(106, 138, 168, 0.3);
+
+    /* Тени */
+    --shadow-soft: rgba(0, 0, 0, 0.28);
+    --shadow: rgba(0, 0, 0, 0.35);
+    --shadow-md: rgba(0, 0, 0, 0.45);
+    --shadow-lg: rgba(0, 0, 0, 0.5);
+    --shadow-modal: rgba(0, 0, 0, 0.6);
+    --shadow-tab: rgba(0, 0, 0, 0.35);
+    --shadow-accent: rgba(0, 0, 0, 0.35);
+    --shadow-accent-hover: rgba(0, 0, 0, 0.45);
+
+    /* Интерактивные подложки */
+    --hover-bg: rgba(120, 150, 180, 0.14);
+    --active-bg: rgba(120, 150, 180, 0.22);
+    --ghost-bg: rgba(60, 76, 92, 0.5);
+    --ghost-bg-hover: rgba(75, 94, 112, 0.65);
+
+    /* Акцент */
+    --accent-1: #7f9bb5;
+    --accent-2: #6a8aa8;
+    --accent-soft: #8aa5bd;
+
+    /* Оверлей */
+    --overlay: rgba(0, 0, 0, 0.62);
+
+    /* Ошибка */
+    --error-text: #e09090;
+    --error-bg: rgba(200, 100, 100, 0.12);
+    --error-border: rgba(200, 100, 100, 0.3);
+
+    /* Скелетон и декор ленты */
+    --skeleton-1: rgba(72, 90, 110, 0.6);
+    --skeleton-2: rgba(58, 74, 92, 0.5);
+    --dot-1: #5f7d99;
+    --dot-2: #7f9bb5;
+    --dot-ring: rgba(120, 150, 180, 0.15);
+    --icon-ring: rgba(100, 124, 148, 0.4);
+
+    /* Переключатель темы */
+    --switch-track: rgba(21, 28, 35, 0.8);
+    --switch-track-hover: rgba(28, 38, 48, 0.9);
+    --switch-icon: #ffffff;
+}
