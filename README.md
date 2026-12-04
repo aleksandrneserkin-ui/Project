@@ -40,18 +40,17 @@ python pyscripts/server.py           # сайт + API: http://127.0.0.1:3000
 | DB_HOST    | 127.0.0.1             |
 | DB_PORT    | 3306                  |
 | DB_USER    | root                  |
-| DB_PASSWORD| `fZa*g*uG3R`          |
+| DB_PASSWORD| `********`          |
 | DB_NAME    | shop_db               |
 
 ## Страницы сайта
 
 | Адрес            | Что там |
 |------------------|---------|
-| `/`              | главная |
+| `/`              | главная (кнопка «Войти» открывает модальное окно вход/регистрация) |
 | `/feed.html`     | лента схем (бесконечный скролл по `/api/feed`) |
-| `/profile.html`  | профиль (вход/регистрация, редактирование полей) |
-| `/register.html` | сценарий регистрации, шаги 1.1–6.1 |
-| `/login.html`    | страница входа с уведомлением после регистрации |
+| `/profile.html`  | профиль: гостевая карточка входа/регистрации, редактирование полей |
+| `/placeholder.html` | заглушка (то же модальное окно) |
 
 Тестовый пользователь после сидирования: `user@example.com` / пароль `123456`.
 
@@ -59,12 +58,12 @@ python pyscripts/server.py           # сайт + API: http://127.0.0.1:3000
 
 | Шаг | Где реализован |
 |-----|----------------|
-| 1.1 заполнение формы, кнопка «Создать аккаунт» | `register.html` |
-| 2.1 сбор Имя/Email/Пароль в JSON | `register.html`, блок ШАГ 2.1 |
-| 3.1 `POST /api/register`, `Content-Type: application/json` | `register.html` → `api.py` |
+| 1.1 заполнение формы, кнопка «Создать аккаунт» | форма «Регистрация» в модальном окне (`index.html`, `feed.html`, `placeholder.html`) и на `profile.html` |
+| 2.1 сбор Имя/Email/Пароль в JSON | `scripts/script.js` (`formRegister`) / `scripts/profile.js` (`profileRegisterForm`) |
+| 3.1 `POST /api/register`, `Content-Type: application/json` | `script.js` / `profile.js` → `api.py` |
 | 4.1 валидация email, `SELECT 1 FROM user WHERE email = %s LIMIT 1`, INSERT | `api.py`, раздел «РЕГИСТРАЦИЯ» |
 | 5.1 ответ `201 Created` + JSON созданного пользователя | `api.py` |
-| 6.1 фронтенд парсит JSON и переводит на страницу входа с уведомлением | `register.html` → `login.html?notice=...` |
+| 6.1 фронтенд переводит форму на вкладку «Вход» с уведомлением (без перезагрузки) | `script.js`: `switchTab('login')` + `showNotice(...)`; `profile.js`: `showLoginMode()` + `showNotice(...)` |
 
 ## API (все таблицы базы)
 
@@ -79,10 +78,3 @@ python pyscripts/server.py           # сайт + API: http://127.0.0.1:3000
 
 Сайт пользуется сессиями: `/api/login`, `/api/logout`, `/api/me`,
 `/api/profile`, `/api/feed`, `/api/feed/popular` (эти маршруты — в `server.py`).
-
-## Что убрано из проекта
-
-- `data/app.db` (старая SQLite) — запросы идут только в MySQL;
-- `sql/` — схема БД теперь создаётся самим `seed_data.py`;
-- `pyscripts/create_db.py`, `pyscripts/migrate.py` — утилиты старой SQLite;
-- `.venv` — зависимости ставятся через `requirements.txt`.

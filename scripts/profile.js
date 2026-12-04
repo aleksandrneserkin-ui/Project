@@ -9,6 +9,7 @@
     const registerForm  = document.getElementById('profileRegisterForm');
     const loginError    = document.getElementById('profileLoginError');
     const registerError = document.getElementById('profileRegisterError');
+    const authNotice    = document.getElementById('profileAuthNotice');
     const switchText    = document.getElementById('profileSwitchText');
     const switchBtn     = document.getElementById('profileSwitchBtn');
     const logoutBtn     = document.getElementById('profileLogoutBtn');
@@ -27,6 +28,9 @@
 
     function showError(el, msg) { if (!el) return; el.textContent = msg; el.hidden = false; }
     function hideError(el)      { if (!el) return; el.textContent = '';  el.hidden = true;  }
+
+    function showNotice(el, msg) { if (!el) return; el.textContent = msg; el.hidden = false; }
+    function hideNotice(el)      { if (!el) return; el.textContent = '';  el.hidden = true;  }
 
     /* ---------- Валидация email ---------- */
     const EMAIL_RE = /^[A-Za-z0-9._%+\-]+@[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?)+$/;
@@ -48,6 +52,7 @@
         if (switchBtn)    switchBtn.textContent = 'Регистрация';
         hideError(loginError);
         hideError(registerError);
+        hideNotice(authNotice);   // по умолчанию уведомление скрыто
     }
 
     function showRegisterMode() {
@@ -90,6 +95,7 @@
                     method: 'POST',
                     body: JSON.stringify({ email, password }),
                 });
+                hideNotice(authNotice);   // уведомление после регистрации больше не нужно
                 loginForm.reset();
                 document.body.classList.add('authenticated');
                 emitAuthChange(data.user);
@@ -122,13 +128,19 @@
             }
 
             try {
-                const data = await api('/api/register', {
+                /* Шаги 3-5: POST /api/register -> 201 Created + JSON пользователя.
+                   Сессию при регистрации API НЕ создаёт: вход выполняется
+                   отдельным шагом через /api/login (сессии сайта). */
+                await api('/api/register', {
                     method: 'POST',
                     body: JSON.stringify({ name, email, password }),
                 });
+
+                /* Шаг 6: на этой же странице возвращаемся к форме входа
+                   и показываем уведомление об успешной регистрации. */
                 registerForm.reset();
-                document.body.classList.add('authenticated');
-                emitAuthChange(data.user);
+                showLoginMode();
+                showNotice(authNotice, 'Аккаунт создан! Теперь войдите, используя ваш email и пароль.');
             } catch (err) {
                 showError(registerError, err.message);
             }

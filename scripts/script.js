@@ -7,6 +7,7 @@
     const formRegister   = document.getElementById('formRegister');
     const loginError     = document.getElementById('loginError');
     const registerError  = document.getElementById('registerError');
+    const authNotice     = document.getElementById('authNotice');
 
     const userBadge  = document.getElementById('userBadge');
     const userNameEl = document.getElementById('userName');
@@ -34,6 +35,9 @@
 
     function showError(el, message) { if (!el) return; el.textContent = message; el.hidden = false; }
     function hideError(el)          { if (!el) return; el.textContent = '';      el.hidden = true;  }
+
+    function showNotice(el, message) { if (!el) return; el.textContent = message; el.hidden = false; }
+    function hideNotice(el)          { if (!el) return; el.textContent = '';      el.hidden = true;  }
 
     /* ---------- Валидация email ---------- */
     /* Правила:
@@ -80,6 +84,7 @@
         document.body.classList.remove('modal-open');
         hideError(loginError);
         hideError(registerError);
+        hideNotice(authNotice);
         if (formLogin)    formLogin.reset();
         if (formRegister) formRegister.reset();
     }
@@ -96,14 +101,20 @@
 
     /* ---------- Табы ---------- */
 
+    /* Переключение «Вход»/«Регистрация»; шаг 6 сценария использует
+       switchTab('login') после успешной регистрации. */
+    function switchTab(tab) {
+        tabBtns.forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+        if (formLogin)    formLogin.classList.toggle('active', tab === 'login');
+        if (formRegister) formRegister.classList.toggle('active', tab === 'register');
+        hideError(loginError);
+        hideError(registerError);
+    }
+
     tabBtns.forEach((btn) => {
         btn.addEventListener('click', () => {
-            const tab = btn.dataset.tab;
-            tabBtns.forEach((b) => b.classList.toggle('active', b === btn));
-            if (formLogin)    formLogin.classList.toggle('active', tab === 'login');
-            if (formRegister) formRegister.classList.toggle('active', tab === 'register');
-            hideError(loginError);
-            hideError(registerError);
+            switchTab(btn.dataset.tab);
+            hideNotice(authNotice);   // ручное переключение: уведомление не нужно
         });
     });
 
@@ -131,6 +142,7 @@
                     method: 'POST',
                     body: JSON.stringify({ email, password }),
                 });
+                hideNotice(authNotice);   // уведомление после регистрации больше не нужно
                 setLoggedIn(data.user);
                 closeModal();
             } catch (err) {
@@ -164,12 +176,19 @@
             }
 
             try {
-                const data = await api('/api/register', {
+                /* Шаги 3-5: POST /api/register -> 201 Created + JSON пользователя.
+                   Сессию при регистрации API НЕ создаёт: вход выполняется
+                   отдельным шагом через /api/login (сессии сайта). */
+                await api('/api/register', {
                     method: 'POST',
                     body: JSON.stringify({ name, email, password }),
                 });
-                setLoggedIn(data.user);
-                closeModal();
+
+                /* Шаг 6: остаёмся на этой же странице, переключаемся
+                   на вкладку «Вход» и показываем уведомление. */
+                formRegister.reset();
+                switchTab('login');
+                showNotice(authNotice, 'Аккаунт создан! Теперь войдите, используя ваш email и пароль.');
             } catch (err) {
                 showError(registerError, err.message);
             }

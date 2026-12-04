@@ -18,10 +18,11 @@ api.py — REST-интерфейс ко ВСЕМ таблицам внешней
 
 Автономный режим (не обязателен):   python api.py -> http://127.0.0.1:5000
 
-Страницы сценария регистрации: register.html и login.html в корне
-проекта (открываются по адресам http://127.0.0.1:3000/register.html
-и /login.html при запущенном server.py).
-Регистрация: POST /api/register (раздел «РЕГИСТРАЦИЯ» ниже).
+Регистрация — составляющая самого сайта: форма «Регистрация» открывается
+в модальном окне на страницах index/feed/placeholder и в гостевой карточке
+на profile.html (обработчики — scripts/script.js и scripts/profile.js).
+После 201 фронтенд сам переводит пользователя к форме входа с уведомлением.
+Бэкенд сценария: POST /api/register (раздел «РЕГИСТРАЦИЯ» ниже).
 
 Наполнение базы данными:  python seed_data.py
 """
@@ -318,7 +319,8 @@ def users_login():
 # ===================== РЕГИСТРАЦИЯ (сценарий из задания) ====================
 #
 # Шаг 1.1  Пользователь заполняет Имя/Email/Пароль и жмёт «Создать аккаунт»
-#          (frontend/register.html)
+#          (форма «Регистрация» в модальном окне сайта и на profile.html —
+#          scripts/script.js и scripts/profile.js)
 # Шаг 2.1  Фронтенд собирает данные в JSON-строку
 # Шаг 3.1  POST /api/register, Content-Type: application/json  -> этот обработчик
 # Шаг 4.1  Разбираем JSON, валидируем email, проверяем почту запросом
@@ -327,8 +329,9 @@ def users_login():
 #          (в схеме роль нормализована: вместо колонки role — FK role_id,
 #           поэтому name роли 'user' переводится в id по справочнику role)
 # Шаг 5.1  Ответ 201 Created + JSON с данными созданного пользователя
-# Шаг 6.1  Фронтенд парсит JSON и переводит на страницу входа с уведомлением
-#          (frontend/login.html?notice=...)
+# Шаг 6.1  Фронтенд парсит JSON и переводит форму на вкладку «Вход»
+#          с уведомлением (scripts/script.js / scripts/profile.js —
+#          switchTab('login') / showLoginMode() + showNotice(...))
 
 @api_bp.post("/api/register")
 def register():
@@ -751,5 +754,5 @@ if __name__ == "__main__":
     print('  curl -X POST http://127.0.0.1:5000/api/register '
           '-H "Content-Type: application/json" '
           "-d '{\"name\": \"Иван\", \"email\": \"ivan@mail.ru\", \"password\": \"123456\"}'")
-    print("Страницы регистрации: register.html -> login.html (корень проекта)")
+    print("Регистрация: POST /api/register — форма на страницах сайта")
     app.run(host="127.0.0.1", port=API_PORT, debug=True)

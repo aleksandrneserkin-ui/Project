@@ -59,7 +59,9 @@ def public_user(user: dict) -> dict:
     }
 
 # ------------------------------ API ------------------------------
-# Регистрация (POST /api/register) — в api.py (шаги сценария 1–6).
+# Регистрация (POST /api/register) — в api.py (шаги сценария 1–6):
+# после ответа 201 фронтенд сам переводит форму на вкладку «Вход»
+# с уведомлением (scripts/script.js и scripts/profile.js).
 # Вход/выход/профиль — здесь, на сессиях сайта.
 
 
@@ -163,9 +165,10 @@ def index():
 
 # Каталоги и файлы, разрешённые к отдаче как статика.
 # Всё остальное (pyscripts/ с исходниками, .venv и пр.) наружу не отдаётся.
+# Вход/регистрация — НЕ отдельные страницы, а модальное окно на самих
+# страницах сайта и гостевая карточка на profile.html (см. script.js/profile.js).
 PUBLIC_DIRS       = {"styles", "scripts", "imgs", "schemas"}
-PUBLIC_ROOT_FILES = {"index.html", "feed.html", "profile.html", "placeholder.html",
-                     "register.html", "login.html"}
+PUBLIC_ROOT_FILES = {"index.html", "feed.html", "profile.html", "placeholder.html"}
 
 
 @app.get("/<path:filename>")
