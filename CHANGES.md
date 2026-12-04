@@ -17,7 +17,7 @@
    удалены пустые `Document/README*.md` и неполный дубль
    `pyscripts/requirements.txt`. В `requirements.txt` добавлен
    `python-dotenv`.
-4. **ВАЖНО:** пароль MySQL (`fZa*g*uG3R`) был вшит в `database.py` и остался
+4. **ВАЖНО:** пароль MySQL раньше был вшит в `database.py` и остался
    в истории git — смените его на стороне MySQL и обновите в `.env`.
 
 ## Этап 1. Разделение прав (auth.py + admin.py)
