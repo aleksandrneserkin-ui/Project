@@ -5,20 +5,30 @@ Flask-сервер сайта: страницы, сессии, лента схе
 SQLite (data/app.db) больше не используется:
 
     server.py ──> api.py       (REST ко ВСЕМ таблицам БД,
-        │                       включая POST /api/register)
+        │    │                  включая POST /api/register)
+        │    └─> admin.py     (админ-маршруты, только роль admin)
+        │    └─> auth.py      (сессии, роли, декораторы доступа)
         └─────> database.py   (лента, сессии, профиль +
                                 единое подключение к MySQL)
 
-СОЕДИНЕНИЕ ДВУХ ФАЙЛОВ: server.py подключает api.py как Blueprint
-(см. app.register_blueprint ниже) — маршруты из api.py отвечают
-на том же адресе и порте, что и сайт. Отдельный сервер для API
-запускать не нужно.
+СОЕДИНЕНИЕ ДВУХ ФАЙЛОВ: server.py подключает api.py и admin.py как
+Blueprint-ы (см. app.register_blueprint ниже) — маршруты из api.py
+и admin.py отвечают на том же адресе и порте, что и сайт. Отдельный
+сервер для API запускать не нужно.
+
+НАСТРОЙКИ И СЕКРЕТЫ: config.py читает .env из корня проекта (шаблон —
+.env.example). Секретный ключ сессий SECRET_KEY обязателен: без него
+в debug-режиме ключ генерируется временно (сессии слетают при рестарте),
+а без debug сервер откажется стартовать.
 """
+
+import secrets as _secrets
 
 from flask import Flask, request, jsonify, session, send_from_directory, abort
 from werkzeug.security import check_password_hash
 from pathlib import Path
 
+from config import FLASK_DEBUG, HOST, PORT, SECRET_KEY
 from database import (
     init_db,
     find_user_by_email,
@@ -31,15 +41,34 @@ from database import (
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 app = Flask(__name__, static_folder=None)
-app.secret_key = "dev-secret-change-me-in-production"
+
+# ------- Секретный ключ сессий: только из .env / окружения -------
+if SECRET_KEY:
+    app.secret_key = SECRET_KEY
+elif FLASK_DEBUG:
+    # Разработка без .env: временный ключ (сессии слетают при рестарте).
+    app.secret_key = _secrets.token_hex(32)
+    print("[server] ВНИМАНИЕ: SECRET_KEY не задан — использую временный ключ "
+          "(сессии будут слетать при перезапуске). Задайте SECRET_KEY в .env.")
+else:
+    raise RuntimeError(
+        "SECRET_KEY не задан. Скопируйте .env.example в .env, задайте "
+        "SECRET_KEY (python -c \"import secrets; print(secrets.token_hex(32))\") "
+        "и пароль MySQL, затем запустите сервер снова."
+    )
+
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 
-# ------- СОЕДИНЕНИЕ с api.py (второй файл проекта) -------
-# Все маршруты REST-API ко всем 12 таблицам БД определены в api.py
-# и подключаются сюда одним Blueprint-ом:
+# ------- СОЕДИНЕНИЕ с api.py и admin.py (остальные файлы проекта) -------
+# Публичные и пользовательские маршруты REST-API ко всем 12 таблицам БД
+# определены в api.py, админ-маршруты (роль admin) — в admin.py;
+# оба подключаются сюда Blueprint-ами:
 from api import api_bp
+from admin import admin_bp
+
 app.register_blueprint(api_bp)
+app.register_blueprint(admin_bp)
 
 # Связь с внешним MySQL и справочники — проверяется до первого запроса.
 init_db()
@@ -189,4 +218,7 @@ def static_files(filename):
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=3000, debug=True)
+    # debug управляется переменной FLASK_DEBUG в .env (по умолчанию выключен):
+    # отладчик Werkzeug при доступе извне даёт выполнение кода, поэтому в
+    # «боевом» запуске он всегда отключён.
+    app.run(host=HOST, port=PORT, debug=FLASK_DEBUG)

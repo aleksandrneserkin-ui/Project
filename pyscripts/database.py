@@ -7,12 +7,13 @@
         |
         +------->  database.py  (лента, сессии, профиль)
 
-Настройки подключения задаются ЗДЕСЬ (единая точка) и переопределяются
-переменными окружения:
+Настройки подключения задаются ОДИН раз в config.py (+ файл .env в корне
+проекта, см. .env.example) и НИГДЕ не хранятся в коде: пароль и прочие
+секреты читаются из переменных окружения:
   DB_HOST     (по умолчанию 127.0.0.1)
   DB_PORT     (3306)
   DB_USER     (root)
-  DB_PASSWORD (********)
+  DB_PASSWORD (из .env, в коде не хранится)
   DB_NAME     (shop_db)
 
 Подготовка внешней базы — ОДНА команда (создаст базу, таблицы и данные):
@@ -23,21 +24,16 @@
     init_db()   # вызывается один раз при старте server.py
 """
 
-import os
 from contextlib import contextmanager
 
 import pymysql
 import pymysql.err
 
 # ------------------------- Настройки подключения ---------------------------
-# Пароль MySQL вшит по умолчанию; при необходимости его можно
-# переопределить переменной окружения DB_PASSWORD, не трогая код.
+# Единая точка конфигурации — config.py: читает .env из корня проекта.
+# Пароль MySQL в коде НЕ хранится.
 
-DB_HOST     = os.environ.get("DB_HOST", "127.0.0.1")
-DB_PORT     = int(os.environ.get("DB_PORT", "3306"))
-DB_USER     = os.environ.get("DB_USER", "root")
-DB_PASSWORD = os.environ.get("DB_PASSWORD", "fZa*g*uG3R")
-DB_NAME     = os.environ.get("DB_NAME", "shop_db")
+from config import DB_HOST, DB_NAME, DB_PASSWORD, DB_PORT, DB_USER
 
 
 # ------------------------- Подключение -------------------------
@@ -55,8 +51,8 @@ def get_connection():
         raise RuntimeError(
             f"Нет соединения с внешним MySQL {DB_HOST}:{DB_PORT} "
             f"(пользователь {DB_USER!r}, база {DB_NAME!r}). Проверьте, что "
-            "сервер MySQL запущен и что в pyscripts/database.py заданы верные "
-            "DB_HOST, DB_PORT, DB_USER, DB_PASSWORD."
+            "сервер MySQL запущен и что в .env (в корне проекта) заданы верные "
+            "DB_HOST, DB_PORT, DB_USER, DB_PASSWORD — шаблон в .env.example."
         ) from exc
 
 
@@ -74,7 +70,7 @@ def get_server_connection():
         raise RuntimeError(
             f"Нет соединения с сервером MySQL {DB_HOST}:{DB_PORT} "
             f"(пользователь {DB_USER!r}). Проверьте запуск MySQL и пароль "
-            "в pyscripts/database.py."
+            "в .env (в корне проекта)."
         ) from exc
 
 
