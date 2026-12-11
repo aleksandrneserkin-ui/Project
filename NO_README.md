@@ -1,0 +1,79 @@
+# Проект с внешней базой MySQL
+
+Все запросы к данным идут **только во внешний MySQL** (база `shop_db`).
+
+## Как связаны файлы
+
+```
+server.py  ──>  api.py      REST ко ВСЕМ 12 таблицам БД
+    │                        (включая POST /api/register)
+    └─────>  database.py    лента, сессии, профиль +
+                             ЕДИНОЕ подключение к MySQL
+```
+
+`server.py` и `api.py` — два отдельных файла. Соединение — через импорт:
+`server.py` подключает `api.py` как Blueprint (`app.register_blueprint(api_bp)`),
+поэтому весь REST-API отвечает на том же адресе и порте, что и сайт.
+`api.py` и `seed_data.py` берут подключение из `database.py` — хост, порт,
+логин, пароль и имя базы заданы ОДИН раз там.
+
+## Запуск
+
+```bash
+pip install -r requirements.txt      # зависимости
+python pyscripts/seed_data.py        # ОДИН раз: создаст базу shop_db,
+                                     # 12 таблиц и наполнит данными (по 5)
+python pyscripts/server.py           # сайт + API: http://127.0.0.1:3000
+```
+
+Сервер проверит связь с MySQL при старте: если база пуста, он подскажет
+запустить `seed_data.py`.
+
+## Подключение к MySQL
+
+Задано в `pyscripts/database.py` (при желании переопределяется переменными
+окружения `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`):
+
+| Параметр   | Значение по умолчанию |
+|------------|-----------------------|
+| DB_HOST    | 127.0.0.1             |
+| DB_PORT    | 3306                  |
+| DB_USER    | root                  |
+| DB_PASSWORD| `********`          |
+| DB_NAME    | shop_db               |
+
+## Страницы сайта
+
+| Адрес            | Что там |
+|------------------|---------|
+| `/`              | главная (кнопка «Войти» открывает модальное окно вход/регистрация) |
+| `/feed.html`     | лента схем (бесконечный скролл по `/api/feed`) |
+| `/profile.html`  | профиль: гостевая карточка входа/регистрации, редактирование полей |
+| `/placeholder.html` | заглушка (то же модальное окно) |
+
+Тестовый пользователь после сидирования: `user@example.com` / пароль `123456`.
+
+## Сценарий регистрации (шаги 1–6)
+
+| Шаг | Где реализован |
+|-----|----------------|
+| 1.1 заполнение формы, кнопка «Создать аккаунт» | форма «Регистрация» в модальном окне (`index.html`, `feed.html`, `placeholder.html`) и на `profile.html` |
+| 2.1 сбор Имя/Email/Пароль в JSON | `scripts/script.js` (`formRegister`) / `scripts/profile.js` (`profileRegisterForm`) |
+| 3.1 `POST /api/register`, `Content-Type: application/json` | `script.js` / `profile.js` → `api.py` |
+| 4.1 валидация email, `SELECT 1 FROM user WHERE email = %s LIMIT 1`, INSERT | `api.py`, раздел «РЕГИСТРАЦИЯ» |
+| 5.1 ответ `201 Created` + JSON созданного пользователя | `api.py` |
+| 6.1 фронтенд переводит форму на вкладку «Вход» с уведомлением (без перезагрузки) | `script.js`: `switchTab('login')` + `showNotice(...)`; `profile.js`: `showLoginMode()` + `showNotice(...)` |
+
+## API (все таблицы базы)
+
+Справочники: `GET/POST /api/roles`, `/api/languages`, `/api/tags` •
+Пользователи: `/api/users`, `/api/users/<id>`, `POST /api/users/login`,
+`POST /api/register` • Авторы: `/api/authors` •
+Товары: `/api/products` (+ `/<id>`, `/<id>/popularity`, `/<id>/materials`,
+`/<id>/comments`) • Материалы: `/api/materials`, `/api/product-materials` •
+Избранное: `/api/favorites`, `/api/users/<id>/favorites` •
+Заказы: `/api/orders` (+ `/<id>`, `/<id>/status`, `/<id>/items`),
+`/api/users/<id>/orders` • Комментарии: `/api/comments`.
+
+Сайт пользуется сессиями: `/api/login`, `/api/logout`, `/api/me`,
+`/api/profile`, `/api/feed`, `/api/feed/popular` (эти маршруты — в `server.py`).
