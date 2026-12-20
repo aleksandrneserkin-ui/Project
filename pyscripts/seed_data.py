@@ -15,9 +15,9 @@ seed_data.py — подготовка ВНЕШНЕЙ базы MySQL и запо�
 с реальных файлов проекта).
 
 Запуск:    python seed_data.py
-Настройки: берутся из config.py (+ .env в корне проекта, шаблон —
-           .env.example): DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME.
-           Пароль MySQL в коде НЕ хранится.
+Настройки: берутся из database.py (DB_HOST, DB_PORT, DB_USER,
+           DB_PASSWORD, DB_NAME; пароль уже вшит), можно переопределить
+           переменными окружения.
 """
 
 import glob

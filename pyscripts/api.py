@@ -14,13 +14,7 @@ api.py — REST-интерфейс ко ВСЕМ таблицам внешней
     после этого все маршруты ниже отвечают на том же адресе и порте,
     что и сайт (http://127.0.0.1:3000), отдельный сервер запускать
     не нужно. Настройки подключения к MySQL берутся из database.py
-    (единая точка: хост, порт, логин, пароль, имя базы — из .env).
-
-ПРАВА ДОСТУПА: открытые маршруты — чтение каталогов/товаров, регистрация,
-вход. Маршруты для авторизованного пользователя (избранное, комментарии,
-заказы) берут user_id ИЗ СЕССИИ (auth.py), а не из тела запроса.
-Админ-маршруты (управление пользователями, товарами, справочниками,
-статусами заказов) — в admin.py, только для роли admin.
+    (единая точка: хост, порт, логин, пароль, имя базы).
 
 Автономный режим (не обязателен):   python api.py -> http://127.0.0.1:5000
 
@@ -31,8 +25,19 @@ api.py — REST-интерфейс ко ВСЕМ таблицам внешней
 Бэкенд сценария: POST /api/register (раздел «РЕГИСТРАЦИЯ» ниже).
 
 Наполнение базы данными:  python seed_data.py
+
+ПРАВА ДОСТУПА (декораторы из auth.py — отдельного файла прав):
+  гость            — чтение каталога/ленты/комментариев, /api/register,
+                     /api/users/login; на защищённых маршрутах — 401
+  авторизованный   — + создание товаров/материалов/авторов, свои избранное,
+                     комментарии и заказы (user_id ТОЛЬКО из сессии — иначе IDOR);
+                     чужие личные данные — 403
+  админ (роль admin из справочника role)
+                   — + создание role/language/tag, управление /api/users,
+                     смена статуса и удаление заказов
 """
 
+import os
 import re
 
 import pymysql
@@ -40,17 +45,15 @@ import pymysql.err
 from flask import Blueprint, g, jsonify, request, session
 
 # ------------------- Настройки подключения (из database.py) ----------------
-# Хост/порт/логин/пароль/имя базы заданы ОДИН раз в config.py (+ .env)
-# и читаются через database.py — этот файл всегда подключается через него.
+# Хост/порт/логин/пароль/имя базы заданы ОДИН раз в database.py —
+# этот файл всегда подключается через него.
 
-from config import API_PORT, FLASK_DEBUG
+from auth import admin_required, current_user, is_owner_or_admin, login_required
 from database import DB_NAME, get_connection
-from auth import is_owner_or_admin, login_required
+
+API_PORT = int(os.environ.get("API_PORT", "5000"))
 
 api_bp = Blueprint("api", __name__)
-
-# Сообщение об ошибке доступа к ЧУЖИМ записям (избранное/комментарии/заказы)
-FORBIDDEN_MSG = "Нет доступа к чужим данным"
 
 # Статусы заказа (см. комментарий к колонке orders.status)
 ORDER_STATUSES = {"new", "paid", "shipped", "completed", "cancelled"}
@@ -69,6 +72,11 @@ def get_db():
     if "db" not in g:
         g.db = get_connection()
     return g.db
+
+
+# CORS-заголовки «Access-Control-Allow-Origin: *» убраны: API и сайт работают
+# на одном адресе (Blueprint подключён в server.py), поэтому заголовки не нужны,
+# а «*» позволял любому стороннему сайту слать запросы к API от имени посетителя.
 
 
 @api_bp.teardown_request
@@ -206,7 +214,6 @@ def _integrity_error(e):
     return bad(f"Ошибка целостности БД: {e}", 400)
 
 # ============================ СПРАВОЧНИКИ ==================================
-# Чтение — всем; СОЗДАНИЕ записей (POST) — только admin, маршруты в admin.py.
 
 # ------------------------------- role --------------------------------------
 
@@ -214,11 +221,31 @@ def _integrity_error(e):
 def roles_list():
     return jsonify(items=q_all("SELECT * FROM role ORDER BY id_role"))
 
+
+@api_bp.post("/api/roles")
+@admin_required
+def roles_create():
+    name = (body().get("name_role") or "").strip()
+    if not name:
+        return bad("Заполните name_role")
+    new_id = q_exec("INSERT INTO role (name_role) VALUES (%s)", (name,))
+    return jsonify(id_role=new_id, name_role=name), 201
+
 # ----------------------------- language ------------------------------------
 
 @api_bp.get("/api/languages")
 def languages_list():
     return jsonify(items=q_all("SELECT * FROM language ORDER BY id_language"))
+
+
+@api_bp.post("/api/languages")
+@admin_required
+def languages_create():
+    name = (body().get("languages") or "").strip()
+    if not name:
+        return bad("Заполните languages")
+    new_id = q_exec("INSERT INTO language (languages) VALUES (%s)", (name,))
+    return jsonify(id_language=new_id, languages=name), 201
 
 # ------------------------------- tag ---------------------------------------
 
@@ -226,9 +253,65 @@ def languages_list():
 def tags_list():
     return jsonify(items=q_all("SELECT * FROM tag ORDER BY id_tag"))
 
+
+@api_bp.post("/api/tags")
+@admin_required
+def tags_create():
+    name = (body().get("name_tag") or "").strip()
+    if not name:
+        return bad("Заполните name_tag")
+    new_id = q_exec("INSERT INTO tag (name_tag) VALUES (%s)", (name,))
+    return jsonify(id_tag=new_id, name_tag=name), 201
+
 # ============================ ПОЛЬЗОВАТЕЛИ =================================
-# Список, создание admin-ом, просмотр/правка/удаление — в admin.py (роль admin).
-# Здесь остаются открытые: вход и регистрация.
+
+@api_bp.get("/api/users")
+@admin_required
+def users_list():
+    rows = q_all(USER_SELECT + " ORDER BY u.id_user")
+    return jsonify(items=[public_user(r) for r in rows])
+
+
+@api_bp.get("/api/users/<int:uid>")
+@login_required
+def users_get(uid):
+    row = q_one(USER_SELECT + " WHERE u.id_user = %s", (uid,))
+    if not row:
+        return bad("Пользователь не найден", 404)
+    return jsonify(public_user(row))
+
+
+@api_bp.post("/api/users")
+@admin_required
+def users_create():
+    data = body()
+    email = (data.get("email") or "").strip().lower()
+    password = data.get("password") or ""
+    if not email or not password:
+        return bad("Нужны email и password")
+    if not EMAIL_RE.match(email):
+        return bad("Некорректный email")
+    if find_user_by_email(email):
+        return bad("Пользователь с таким email уже существует", 409)
+
+    # роль по умолчанию — 'user' из справочника
+    if data.get("role_id"):
+        role_id = data["role_id"]
+    else:
+        r = q_one("SELECT id_role FROM role WHERE name_role = 'user' LIMIT 1")
+        if not r:
+            return bad("Справочник ролей пуст — сначала запустите seed_data.py")
+        role_id = r["id_role"]
+    lang_id = data.get("language_id")
+    new_id = q_exec(
+        "INSERT INTO `user` (email, password, name, role_id, city, job, language_id) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+        (email, hash_password(password), (data.get("name") or "").strip(),
+         role_id, (data.get("city") or "").strip(), (data.get("job") or "").strip(),
+         lang_id),
+    )
+    row = q_one(USER_SELECT + " WHERE u.id_user = %s", (new_id,))
+    return jsonify(public_user(row)), 201
 
 
 def find_user_by_email(email):
@@ -304,8 +387,33 @@ def register():
         pass                                   # автономный api.py без секретного ключа
     return jsonify(message="Пользователь создан", user=public_user(row)), 201
 
+
+ALLOWED_USER_FIELDS = {"name", "city", "job", "role_id", "language_id"}
+
+
+@api_bp.put("/api/users/<int:uid>")
+@admin_required
+def users_update(uid):
+    if not q_one("SELECT id_user FROM `user` WHERE id_user = %s", (uid,)):
+        return bad("Пользователь не найден", 404)
+    data = {k: v for k, v in body().items() if k in ALLOWED_USER_FIELDS}
+    if data:
+        sets = ", ".join(f"{k} = %s" for k in data)
+        q_exec(f"UPDATE `user` SET {sets} WHERE id_user = %s",
+               (*data.values(), uid))
+    row = q_one(USER_SELECT + " WHERE u.id_user = %s", (uid,))
+    return jsonify(public_user(row))
+
+
+@api_bp.delete("/api/users/<int:uid>")
+@admin_required
+def users_delete(uid):
+    n = q_exec("DELETE FROM `user` WHERE id_user = %s", (uid,))
+    if not n:
+        return bad("Пользователь не найден", 404)
+    return jsonify(ok=True, deleted=uid)
+
 # ================================ АВТОРЫ ===================================
-# Просмотр авторов — всем; добавление — только admin (маршрут в admin.py).
 
 @api_bp.get("/api/authors")
 def authors_list():
@@ -314,8 +422,20 @@ def authors_list():
         "FROM author a JOIN `user` u ON u.id_user = a.user_id "
         "ORDER BY a.id_author"))
 
+
+@api_bp.post("/api/authors")
+@login_required
+def authors_create():
+    uid = as_int(body().get("user_id"), "user_id")
+    # зарегистрировать автором можно себя или (админом) другого пользователя
+    if not is_owner_or_admin(current_user(), uid):
+        return bad("Можно зарегистрировать автором только себя", 403)
+    if not q_one("SELECT id_user FROM `user` WHERE id_user = %s", (uid,)):
+        return bad("Пользователь не найден", 404)
+    new_id = q_exec("INSERT INTO author (user_id) VALUES (%s)", (uid,))
+    return jsonify(id_author=new_id, user_id=uid), 201
+
 # ================================ ТОВАРЫ ===================================
-# Чтение и счётчик просмотров — всем; создание/правка/удаление — admin.py.
 
 @api_bp.get("/api/products")
 def products_list():
@@ -350,9 +470,57 @@ def products_get(pid):
     return jsonify(row)
 
 
+@api_bp.post("/api/products")
+@login_required
+def products_create():
+    data = body()
+    title = (data.get("title") or "").strip()
+    author_id = as_int(data.get("author_id"), "author_id")
+    if not title:
+        return bad("Заполните title")
+    if not q_one("SELECT id_author FROM author WHERE id_author = %s", (author_id,)):
+        return bad("Автор не найден (author_id)", 404)
+    new_id = q_exec(
+        "INSERT INTO products (title, description, tag_id, author_id, popularity, price) "
+        "VALUES (%s, %s, %s, %s, %s, %s)",
+        (title, data.get("description") or "", data.get("tag_id"),
+         author_id, int(data.get("popularity") or 0), data.get("price") or 0),
+    )
+    return jsonify(q_one(PRODUCT_SELECT + " WHERE p.id_products = %s", (new_id,))), 201
+
+
+ALLOWED_PRODUCT_FIELDS = {"title", "description", "tag_id", "price", "popularity"}
+
+
+@api_bp.put("/api/products/<int:pid>")
+@login_required
+def products_update(pid):
+    if not q_one("SELECT id_products FROM products WHERE id_products = %s", (pid,)):
+        return bad("Товар не найден", 404)
+    data = {k: v for k, v in body().items() if k in ALLOWED_PRODUCT_FIELDS}
+    if data:
+        sets = ", ".join(f"{k} = %s" for k in data)
+        q_exec(f"UPDATE products SET {sets} WHERE id_products = %s",
+               (*data.values(), pid))
+    return jsonify(q_one(PRODUCT_SELECT + " WHERE p.id_products = %s", (pid,)))
+
+
+@api_bp.delete("/api/products/<int:pid>")
+@login_required
+def products_delete(pid):
+    n = q_exec("DELETE FROM products WHERE id_products = %s", (pid,))
+    if not n:
+        return bad("Товар не найден", 404)
+    return jsonify(ok=True, deleted=pid)
+
+
 @api_bp.post("/api/products/<int:pid>/popularity")
 def products_popularity(pid):
-    """Просмотр товара: popularity + 1."""
+    """Просмотр товара: popularity + 1.
+
+    Без авторизации сознательно: счётчик должен считать и гостей сайта,
+    маршрут только увеличивает число и ничего не возвращает из базы.
+    """
     n = q_exec("UPDATE products SET popularity = popularity + 1 "
                "WHERE id_products = %s", (pid,))
     if not n:
@@ -367,6 +535,21 @@ def products_popularity(pid):
 def materials_list():
     return jsonify(items=q_all("SELECT * FROM materials ORDER BY id_material"))
 
+
+@api_bp.post("/api/materials")
+@login_required
+def materials_create():
+    data = body()
+    name = (data.get("name_material") or "").strip()
+    if not name:
+        return bad("Заполните name_material")
+    new_id = q_exec(
+        "INSERT INTO materials (name_material, type, color_hex) VALUES (%s, %s, %s)",
+        (name, (data.get("type") or "").strip() or None,
+         (data.get("color_hex") or "").strip() or None),
+    )
+    return jsonify(id_material=new_id), 201
+
 # ----------------------- материалы в составе товара ------------------------
 
 @api_bp.get("/api/products/<int:pid>/materials")
@@ -378,15 +561,37 @@ def product_materials_list(pid):
         "JOIN materials m ON m.id_material = pm.material_id "
         "WHERE pm.product_id = %s ORDER BY m.color_hex", (pid,)))
 
+
+@api_bp.post("/api/product-materials")
+@login_required
+def product_materials_create():
+    data = body()
+    pid = as_int(data.get("product_id"), "product_id")
+    mid = as_int(data.get("material_id"), "material_id")
+    amount = max(1, int(data.get("amount") or 1))
+    new_id = q_exec(
+        "INSERT INTO product_materials (product_id, material_id, amount) "
+        "VALUES (%s, %s, %s)", (pid, mid, amount))
+    return jsonify(id_product_materials=new_id, product_id=pid,
+                   material_id=mid, amount=amount), 201
+
+
+@api_bp.delete("/api/product-materials/<int:pmid>")
+@login_required
+def product_materials_delete(pmid):
+    n = q_exec("DELETE FROM product_materials WHERE id_product_materials = %s", (pmid,))
+    if not n:
+        return bad("Связка не найдена", 404)
+    return jsonify(ok=True, deleted=pmid)
+
 # ============================== ИЗБРАННОЕ ==================================
-# Только для вошедших: user_id берётся ИЗ СЕССИИ (не из тела запроса),
-# чужое избранное недоступно (admin — любое).
 
 @api_bp.get("/api/users/<int:uid>/favorites")
 @login_required
-def favorites_list(user, uid):
-    if not is_owner_or_admin(user, uid):
-        return bad(FORBIDDEN_MSG, 403)
+def favorites_list(uid):
+    # избранное — личные данные: только владелец или админ (IDOR)
+    if not is_owner_or_admin(current_user(), uid):
+        return bad("Можно просматривать только своё избранное", 403)
     return jsonify(items=q_all(
         "SELECT f.id_favorites, f.user_id, f.product_id, f.create_at, "
         "       p.title, p.price, p.popularity "
@@ -397,11 +602,11 @@ def favorites_list(user, uid):
 
 @api_bp.post("/api/favorites")
 @login_required
-def favorites_create(user):
+def favorites_create():
     data = body()
-    # user_id — из сессии (admin может явно указать другого пользователя)
-    req_uid = data.get("user_id")
-    uid = as_int(req_uid, "user_id") if is_owner_or_admin(user, req_uid) else user["id"]
+    # user_id берём ТОЛЬКО из сессии: из тела запроса любой мог бы добавить
+    # товар в чужое избранное (IDOR)
+    uid = current_user()["id"]
     pid = as_int(data.get("product_id"), "product_id")
     n = q_exec("INSERT IGNORE INTO favorites (user_id, product_id) VALUES (%s, %s)",
                (uid, pid))
@@ -412,9 +617,10 @@ def favorites_create(user):
 
 @api_bp.delete("/api/favorites/<int:uid>/<int:pid>")
 @login_required
-def favorites_delete(user, uid, pid):
-    if not is_owner_or_admin(user, uid):
-        return bad(FORBIDDEN_MSG, 403)
+def favorites_delete(uid, pid):
+    # удалять запись можно только из своего избранного (или админом)
+    if not is_owner_or_admin(current_user(), uid):
+        return bad("Можно удалять только из своего избранного", 403)
     n = q_exec("DELETE FROM favorites WHERE user_id = %s AND product_id = %s",
                (uid, pid))
     if not n:
@@ -434,11 +640,10 @@ def comments_list(pid):
 
 @api_bp.post("/api/comments")
 @login_required
-def comments_create(user):
+def comments_create():
     data = body()
-    # комментарий всегда от имени вошедшего пользователя (admin — от любого)
-    req_uid = data.get("user_id")
-    uid = as_int(req_uid, "user_id") if is_owner_or_admin(user, req_uid) else user["id"]
+    # автор комментария — только текущий пользователь сессии (IDOR)
+    uid = current_user()["id"]
     pid = as_int(data.get("product_id"), "product_id")
     text = (data.get("text") or "").strip()
     if not text:
@@ -451,19 +656,19 @@ def comments_create(user):
 
 @api_bp.delete("/api/comments/<int:cid>")
 @login_required
-def comments_delete(user, cid):
-    row = q_one("SELECT id_comments, user_id FROM comments WHERE id_comments = %s", (cid,))
+def comments_delete(cid):
+    # удалять комментарий может его автор или админ
+    row = q_one("SELECT user_id FROM comments WHERE id_comments = %s", (cid,))
     if not row:
         return bad("Комментарий не найден", 404)
-    # удалить может автор комментария или admin
-    if not is_owner_or_admin(user, row["user_id"]):
-        return bad(FORBIDDEN_MSG, 403)
-    q_exec("DELETE FROM comments WHERE id_comments = %s", (cid,))
+    if not is_owner_or_admin(current_user(), row["user_id"]):
+        return bad("Удалять можно только свои комментарии", 403)
+    n = q_exec("DELETE FROM comments WHERE id_comments = %s", (cid,))
+    if not n:
+        return bad("Комментарий не найден", 404)
     return jsonify(ok=True, deleted=cid)
 
 # ================================ ЗАКАЗЫ ===================================
-# Свои заказы: список/просмотр/создание/позиции — только владелец или admin
-# (user_id из сессии). Смена статуса и удаление заказа — admin.py.
 
 ORDER_SELECT = """
 SELECT o.id_orders, o.user_id, o.total, o.status, o.create_at,
@@ -475,11 +680,18 @@ LEFT JOIN order_items oi ON oi.order_id = o.id_orders
 """
 
 
+def order_owner_id(oid):
+    """user_id владельца заказа (для проверки «свой заказ или админ»)."""
+    row = q_one("SELECT user_id FROM orders WHERE id_orders = %s", (oid,))
+    return row["user_id"] if row else None
+
+
 @api_bp.get("/api/users/<int:uid>/orders")
 @login_required
-def orders_list(user, uid):
-    if not is_owner_or_admin(user, uid):
-        return bad(FORBIDDEN_MSG, 403)
+def orders_list(uid):
+    # заказы — личные данные: только владелец или админ (IDOR)
+    if not is_owner_or_admin(current_user(), uid):
+        return bad("Можно просматривать только свои заказы", 403)
     return jsonify(items=q_all(
         ORDER_SELECT + " WHERE o.user_id = %s "
         "GROUP BY o.id_orders, o.user_id, o.total, o.status, o.create_at, u.name "
@@ -488,14 +700,17 @@ def orders_list(user, uid):
 
 @api_bp.get("/api/orders/<int:oid>")
 @login_required
-def orders_get(user, oid):
+def orders_get(oid):
+    owner = order_owner_id(oid)
+    if owner is None:
+        return bad("Заказ не найден", 404)
+    if not is_owner_or_admin(current_user(), owner):
+        return bad("Можно просматривать только свои заказы", 403)
     head = q_one(ORDER_SELECT + " WHERE o.id_orders = %s "
                  "GROUP BY o.id_orders, o.user_id, o.total, o.status, o.create_at, u.name",
                  (oid,))
     if not head:
         return bad("Заказ не найден", 404)
-    if not is_owner_or_admin(user, head["user_id"]):
-        return bad(FORBIDDEN_MSG, 403)
     head["items"] = q_all(
         "SELECT oi.id_order_items, oi.product_id, oi.price, p.title "
         "FROM order_items oi JOIN products p ON p.id_products = oi.product_id "
@@ -505,19 +720,18 @@ def orders_get(user, oid):
 
 @api_bp.post("/api/orders")
 @login_required
-def orders_create(user):
-    """Создание заказа для себя (admin — для любого): {"items": [1, 3]} —
-    цена фиксируется на момент покупки."""
+def orders_create():
+    """Создание заказа: {"items": [1, 3]} — цена фиксируется.
+
+    Покупатель — только текущий пользователь сессии: user_id из тела
+    запроса позволял создать заказ от имени другого человека (IDOR).
+    """
     data = body()
-    # заказ оформляется на вошедшего пользователя (admin может указать user_id)
-    req_uid = data.get("user_id")
-    uid = as_int(req_uid, "user_id") if is_owner_or_admin(user, req_uid) else user["id"]
+    uid = current_user()["id"]
     items = data.get("items") or []
     if not isinstance(items, list):
         return bad("items должен быть списком id товаров")
-    # все проверки ДО вставок, чтобы заказ не создался «наполовину»
-    if not q_one("SELECT id_user FROM `user` WHERE id_user = %s", (uid,)):
-        return bad("Пользователь не найден", 404)
+    # все проверки товаров ДО вставок, чтобы заказ не создался «наполовину»
     prices = {}
     for pid in items:
         row = q_one("SELECT id_products, price FROM products WHERE id_products = %s",
@@ -542,16 +756,36 @@ def orders_create(user):
     return jsonify(head), 201
 
 
+@api_bp.put("/api/orders/<int:oid>/status")
+@admin_required
+def orders_status(oid):
+    status = (body().get("status") or "").strip()
+    if status not in ORDER_STATUSES:
+        return bad(f"status должен быть одним из: {', '.join(sorted(ORDER_STATUSES))}")
+    if not q_one("SELECT id_orders FROM orders WHERE id_orders = %s", (oid,)):
+        return bad("Заказ не найден", 404)
+    q_exec("UPDATE orders SET status = %s WHERE id_orders = %s", (status, oid))
+    return jsonify(id_orders=oid, status=status)
+
+
+@api_bp.delete("/api/orders/<int:oid>")
+@admin_required
+def orders_delete(oid):
+    n = q_exec("DELETE FROM orders WHERE id_orders = %s", (oid,))
+    if not n:
+        return bad("Заказ не найден", 404)
+    return jsonify(ok=True, deleted=oid)
+
 # ----------------------------- позиции заказа ------------------------------
 
 @api_bp.get("/api/orders/<int:oid>/items")
 @login_required
-def order_items_list(user, oid):
-    head = q_one("SELECT user_id FROM orders WHERE id_orders = %s", (oid,))
-    if not head:
+def order_items_list(oid):
+    owner = order_owner_id(oid)
+    if owner is None:
         return bad("Заказ не найден", 404)
-    if not is_owner_or_admin(user, head["user_id"]):
-        return bad(FORBIDDEN_MSG, 403)
+    if not is_owner_or_admin(current_user(), owner):
+        return bad("Можно просматривать только свои заказы", 403)
     return jsonify(items=q_all(
         "SELECT oi.id_order_items, oi.order_id, oi.product_id, oi.price, p.title "
         "FROM order_items oi JOIN products p ON p.id_products = oi.product_id "
@@ -560,12 +794,13 @@ def order_items_list(user, oid):
 
 @api_bp.post("/api/orders/<int:oid>/items")
 @login_required
-def order_items_create(user, oid):
-    head = q_one("SELECT user_id FROM orders WHERE id_orders = %s", (oid,))
-    if not head:
+def order_items_create(oid):
+    # пополнять состав чужого заказа нельзя — только свой или админ
+    owner = order_owner_id(oid)
+    if owner is None:
         return bad("Заказ не найден", 404)
-    if not is_owner_or_admin(user, head["user_id"]):
-        return bad(FORBIDDEN_MSG, 403)
+    if not is_owner_or_admin(current_user(), owner):
+        return bad("Можно пополнять только свой заказ", 403)
     pid = as_int(body().get("product_id"), "product_id")
     row = q_one("SELECT id_products, price FROM products WHERE id_products = %s", (pid,))
     if not row:
@@ -580,12 +815,13 @@ def order_items_create(user, oid):
 
 @api_bp.delete("/api/orders/<int:oid>/items/<int:iid>")
 @login_required
-def order_items_delete(user, oid, iid):
-    head = q_one("SELECT user_id FROM orders WHERE id_orders = %s", (oid,))
-    if not head:
+def order_items_delete(oid, iid):
+    # убирать позиции можно из своего заказа (или админом)
+    owner = order_owner_id(oid)
+    if owner is None:
         return bad("Заказ не найден", 404)
-    if not is_owner_or_admin(user, head["user_id"]):
-        return bad(FORBIDDEN_MSG, 403)
+    if not is_owner_or_admin(current_user(), owner):
+        return bad("Можно менять только свой заказ", 403)
     n = q_exec("DELETE FROM order_items WHERE id_order_items = %s AND order_id = %s",
                (iid, oid))
     if not n:
@@ -606,5 +842,4 @@ if __name__ == "__main__":
           '-H "Content-Type: application/json" '
           "-d '{\"name\": \"Иван\", \"email\": \"ivan@mail.ru\", \"password\": \"123456\"}'")
     print("Регистрация: POST /api/register — форма на страницах сайта")
-    # debug — только через FLASK_DEBUG=1 в .env (по умолчанию выключен)
-    app.run(host="127.0.0.1", port=API_PORT, debug=FLASK_DEBUG)
+    app.run(host="127.0.0.1", port=API_PORT, debug=True)

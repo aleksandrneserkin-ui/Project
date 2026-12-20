@@ -1,90 +1,101 @@
-"""auth.py — аутентификация и авторизация сайта.
+"""
+auth.py — проверка прав доступа к API (отдельный файл «для работы админа»).
 
-Как работает:
-  • Вход кладёт в сессию email пользователя (server.py: POST /api/login,
-    api.py: POST /api/register). Больше в сессии ничего не хранится.
-  • current_user() восстанавливает пользователя из сессии запросом в БД —
-    роль/права всегда актуальны (смена роли применяется сразу).
-  • Декораторы login_required и admin_required защищают маршруты api.py
-    и admin.py. Декоратор передаёт пользователя первым аргументом:
+Здесь живёт ВСЯ логика «кто есть кто» в проекте:
 
-        @admin_bp.post("/api/products")
-        @admin_required
-        def products_create(user, ...): ...
+    сессия сайта (cookie, ставится /api/login и /api/register)
+        -> current_user()      — текущий пользователь или None (гость)
+        -> is_admin()          — роль 'admin' из справочника role
+        -> is_owner_or_admin() — владелец записи ИЛИ администратор
+        -> @login_required     — маршрут только для авторизованных
+        -> @admin_required     — маршрут только для администраторов
 
-    Неавторизованным — 401 {"error": ...}, вошедшим без прав admin — 403.
+Как это работает: server.py подключает api.py как Blueprint, а маршруты
+api.py помечаются декораторами из этого файла:
 
-Роль хранится нормализованно (FK role_id -> справочник role), поэтому
-current_user() работает со строкой name_role ("admin" / "user" / ...),
-как её отдаёт database.find_user_by_email().
+    @api_bp.post("/api/roles")
+    @admin_required                 # <-- создавать роли может только админ
+    def roles_create():
+        ...
+
+Коды ответов:
+    401 Unauthorized — гость на защищённом маршруте (нужно войти);
+    403 Forbidden    — вошёл, но прав не хватает (например, не админ).
+
+Важно про user_id: он ВСЕГДА берётся из сессии (current_user), а не из
+тела запроса. Иначе любой посетитель мог бы действовать от имени другого
+пользователя — добавлять товары в чужое избранное, создавать чужие
+заказы и комментарии (уязвимость IDOR, Insecure Direct Object Reference).
 """
 
 from functools import wraps
 
-from flask import jsonify, session
+from flask import g, jsonify, session
 
 from database import find_user_by_email
 
-# ------------------------- Текущий пользователь -------------------------
 
-def current_user() -> dict | None:
-    """Пользователь из сессии (или None). Роль — строкой name_role."""
+def current_user():
+    """Пользователь текущей сессии сайта (или None для гостя).
+
+    Результат кешируется на время запроса (flask.g), поэтому сколько бы
+    раз за запрос ни вызывался current_user(), к базе будет ровно одно
+    обращение.
+    """
+    if "user" in g:
+        return g.user
+
     email = session.get("user_email")
-    if not email:
-        return None
-    user = find_user_by_email(email)
-    if not user:
-        # сессия указывает на удалённого пользователя — чистим её
-        session.pop("user_email", None)
-        return None
+    user = find_user_by_email(email) if email else None
+    g.user = user
     return user
 
 
-def is_admin(user: dict | None) -> bool:
+def is_admin(user) -> bool:
+    """Администратор — пользователь с ролью 'admin' из справочника role."""
     return bool(user) and user.get("role") == "admin"
 
 
-def _deny_admin():
-    return jsonify(error="Нужны права администратора"), 403
+def is_owner_or_admin(user, owner_id) -> bool:
+    """Владелец записи (owner_id) или администратор.
 
-
-# ---------------------------- Декораторы ----------------------------
-
-def login_required(fn):
-    """Маршрут только для вошедших. Декоратор подставляет user 1-м аргументом."""
-    @wraps(fn)
-    def wrapper(*args, **kwargs):
-        user = current_user()
-        if not user:
-            return jsonify(error="Требуется вход (нет сессии)"), 401
-        return fn(user, *args, **kwargs)
-    return wrapper
-
-
-def admin_required(fn):
-    """Маршрут только для роли admin. user подставляется 1-м аргументом."""
-    @wraps(fn)
-    def wrapper(*args, **kwargs):
-        user = current_user()
-        if not user:
-            return jsonify(error="Требуется вход (нет сессии)"), 401
-        if not is_admin(user):
-            return _deny_admin()
-        return fn(user, *args, **kwargs)
-    return wrapper
-
-
-# ------------------------- Проверки владельца -------------------------
-
-def is_owner_or_admin(user: dict | None, owner_id) -> bool:
-    """Владелец записи (user_id) или admin — для избранного, комментариев,
-    заказов. owner_id может быть строкой/Decimal из MySQL — сравниваем
-    приведением к int, если возможно."""
+    Используется для личных данных — избранное, заказы, комментарии:
+    читать и менять их может тот, кому они принадлежат, либо админ.
+    """
     if not user:
         return False
-    if is_admin(user):
-        return True
-    try:
-        return user.get("id") is not None and int(user["id"]) == int(owner_id)
-    except (TypeError, ValueError):
-        return False
+    return user["id"] == owner_id or is_admin(user)
+
+
+def login_required(view):
+    """Декоратор: маршрут доступен только авторизованному пользователю.
+
+    Гость получает 401 с JSON-ошибкой (фронтенд по 401 открывает форму
+    входа), авторизованный — попадает в обычный обработчик.
+    """
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if current_user() is None:
+            return jsonify(error="Требуется авторизация"), 401
+        return view(*args, **kwargs)
+
+    wrapper.__access__ = "login"   # пометка для инвентаризации/тестов маршрутов
+    return wrapper
+
+
+def admin_required(view):
+    """Декоратор: маршрут доступен только администратору (роль 'admin').
+
+    Гость получает 401 (сначала войти), авторизованный не-админ — 403.
+    """
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        user = current_user()
+        if user is None:
+            return jsonify(error="Требуется авторизация"), 401
+        if not is_admin(user):
+            return jsonify(error="Нужны права администратора"), 403
+        return view(*args, **kwargs)
+
+    wrapper.__access__ = "admin"   # пометка для инвентаризации/тестов маршрутов
+    return wrapper
